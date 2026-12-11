@@ -178,7 +178,8 @@ variancey<- Expectationy-Expectationy2
 variancex<-((pi-1)/pi)*Expectationxinnersum1-Expectationxinnersum2
 variance<-variancey+variancex-2*ExpectationX1Y-(2/sqrt(pi)) * ExpectationSQROOTX1Y	
 	
-rnorm(n, mean=Expectation, sd=sqrt(variance))->ndistr
+if (!is.finite(variance) || variance < 0) stop("Invalid variance in normal approximation")
+# With nonnegative site probabilities, zero variance corresponds to deterministic counts.
 princtree<-pnorm(-0.5,mean=Expectation, sd=sqrt(variance))
 prpolytomy<-pnorm(0.5,mean=Expectation, sd=sqrt(variance))-pnorm(-0.5,mean=Expectation, sd=sqrt(variance))
 prcortree=1-pnorm(0.5,mean=Expectation, sd=sqrt(variance))
@@ -188,34 +189,25 @@ labels->names(values)
 return(values)
 }
 
-psnr<-function(lambda,t,t0,s)
-{
-	(-1/s^3 + 1/s^2 + (3/s^3 -1/s^2 -2/s +1 + (-4/s^2 + 4/s -1)*exp(-t0*lambda)) *exp(-(4*s)/(s-1)*t*lambda) + (-8/s^3+4/s^2  +(8/s^2-4/s) *exp (-t0*lambda)) *exp((-3*s)/(s-1)*t*lambda) +(6/s^3 -4/s^2 +2/s -4/s^2 *exp(-t0*lambda) )*exp((-2*s)/(s-1)*t*lambda) )->psnr.value
-	return(psnr.value)}
-	
-	
-pnl<-function(lambda,t,t0,s)
-{pnl.value<-( -1/s^3 +1/s^2 + (3/s^3-1/s^2 + (-4/s^2+2/s) * exp(-t0*lambda) ) *exp(((-4*s)/(s-1))*t*lambda) + (-8/s^3+4/s^2+ (8/s^2-4/s) * exp(-t0*lambda)) * exp((-3*s)/(s-1)*t*lambda) + (6/s^3 - 4/s^2 + (-4/s^2+2/s) * exp(-t0*lambda))*exp((-2*s/(s-1))*t*lambda) )
-	return(pnl.value)
-	}
-
-pnL2<-function(lambda,t,t0,s)
-{pnl.value<-(-1/s^3+1/s^2+ (3/s^3-1/s^2+ (-4/s^2+2/s) *exp(-t0*lambda) ) *exp(((-4*s)/(s-1))*t*lambda) + (-8/s^3+4/s^2+(8/s^2-4/s)*exp(-t0*lambda)) * exp((-3*s)/(s-1)*t*lambda) +(6/s^3 - 4/s^2 + (-4/s^2+2/s) *exp(-t0*lambda))*exp((-2*s/(s-1))*t*lambda) )
-	return(pnl.value)
-	}
-
-	prother<-function(lambda,t,t0,s)
-	{prother.value<-1-pnL2(lambda,t,t0,s)-pnl(lambda,t,t0,s)-psnr(lambda,t,t0,s)
-		return(prother.value)}
-		
-pnl2<-function(lambda,t,t0,s)
-{pnl.value<-(-1/s^3+1/s^2+ (3/s^3-1/s^2+ (-4/s^2+2/s) *exp(-t0*lambda) ) *exp(((-4*s)/(s-1))*t*lambda) + (-8/s^3+4/s^2+(8/s^2-4/s)*exp(-t0*lambda)) * exp((-3*s)/(s-1)*t*lambda) +(6/s^3 - 4/s^2 + (-4/s^2+2/s) *exp(-t0*lambda))*exp((-2*s/(s-1))*t*lambda) )
-	return(pnl.value)
-	}
-
-	prother<-function(lambda,t,t0,s)
-	{prother.value<-1-pnL2(lambda,t,t0,s)-pnl(lambda,t,t0,s)-psnr(lambda,t,t0,s)
-		return(prother.value)}
+# Algebraically equivalent to the original polynomials. Factoring (1-x)^2
+# and using expm1 avoids catastrophic cancellation as T or lambda tends to 0.
+pnl<-function(lambda,t,t0,s) {
+    x <- exp(-s/(s-1)*t*lambda)
+    u <- -expm1(-s/(s-1)*t*lambda)
+    y <- exp(-t0*lambda)
+    D <- (s-1)/s^3
+    A <- (3-s+2*s*(s-2)*y)/s^3
+    u^2 * (D*(1+2*x)+A*x^2)
+}
+psnr<-function(lambda,t,t0,s) {
+    x <- exp(-s/(s-1)*t*lambda)
+    pnl(lambda,t,t0,s) + (-expm1(-t0*lambda))*((1-2/s)*x^4+2/s*x^2)
+}
+pnL2<-pnl
+pnl2<-pnl
+prother<-function(lambda,t,t0,s) {
+    1-pnL2(lambda,t,t0,s)-pnl(lambda,t,t0,s)-psnr(lambda,t,t0,s)
+}
 Approximator.lite<-function(t,t0,rateVector,s)	
 {	
 rateVector->rv
@@ -253,7 +245,8 @@ variancey<- Expectationy-Expectationy2
 variancex<-((pi-1)/pi)*Expectationxinnersum1-Expectationxinnersum2
 variance<-variancey+variancex-2*ExpectationX1Y-(2/sqrt(pi)) * ExpectationSQROOTX1Y	
 	
-rnorm(n, mean=Expectation, sd=sqrt(variance))->ndistr
+if (!is.finite(variance) || variance < 0) stop("Invalid variance in normal approximation")
+# With nonnegative site probabilities, zero variance corresponds to deterministic counts.
 princtree<-pnorm(-0.5,mean=Expectation, sd=sqrt(variance))
 prpolytomy<-pnorm(0.5,mean=Expectation, sd=sqrt(variance))-pnorm(-0.5,mean=Expectation, sd=sqrt(variance))
 prcortree=1-pnorm(0.5,mean=Expectation, sd=sqrt(variance))
@@ -1001,6 +994,17 @@ pdf(file=filename, height=8,width=8)
 allmodel.signal.noise<-function(a,b,c,d,e,f,internode,Pi_T,Pi_C,Pi_A,Pi_G, rate_vector)
 {
 	rate_vector->rr
+    if (length(internode)!=5 || any(!is.finite(internode)) || any(internode<0))
+        stop("Expected five finite nonnegative branch lengths")
+    frequencies <- c(Pi_T,Pi_C,Pi_A,Pi_G)
+    exchangeabilities <- c(a,b,c,d,e,f)
+    if (any(!is.finite(frequencies)) || any(frequencies<=0) || abs(sum(frequencies)-1)>1e-8)
+        stop("Expected four positive equilibrium frequencies summing to one")
+    if (any(!is.finite(exchangeabilities)) || any(exchangeabilities<=0))
+        stop("Expected six positive finite exchangeabilities")
+    if (!length(rate_vector) || any(!is.finite(rate_vector)) || any(rate_vector<0))
+        stop("Expected nonnegative finite site rates")
+    if (all(rate_vector==0) || all(internode==0)) return(c(0,1,0))
 
 ##Legacy call to Su_et_al.py. 
 
@@ -1054,9 +1058,8 @@ allmodel.signal.noise<-function(a,b,c,d,e,f,internode,Pi_T,Pi_C,Pi_A,Pi_G, rate_
 	evalues<-evects$values
 	evectors<-evects$vectors
 
-#Reorder in ascending order, swap rows.
-	evalues<-evalues[c(4,3,2,1)] #same as mathematica
-	evectors<-evectors[c(4,3,2,1),c(4,3,2,1)]
+# Eigenvectors are columns. Do NOT permute rows: the rows are
+# fixed nucleotide coordinates T,C,A,G. Ordering the eigenpairs is unnecessary.
 
 
 #tev<-t(evectors) #depriciated
@@ -1066,10 +1069,11 @@ allmodel.signal.noise<-function(a,b,c,d,e,f,internode,Pi_T,Pi_C,Pi_A,Pi_G, rate_
 
 #Internal function to evaluate lamda
 	evalLambda<-function(lamda){
+        if (lamda == 0) return(c(0,0,0))
 		p<-list()
 		p<-array(,dim=c(5,4,4))
 		for(v in 1:length(internode)){
-			p[v,,]<-(tev %*% (diag(exp(evalues*lamda*internode[v]))%*%itev))
+			p[v,,]<-if(internode[v]==0) diag(4) else (tev %*% (diag(exp(evalues*lamda*internode[v]))%*%itev))
 		}
 
 		correct<-0
@@ -1140,26 +1144,60 @@ allmodel.signal.noise<-function(a,b,c,d,e,f,internode,Pi_T,Pi_C,Pi_A,Pi_G, rate_
 	Mu_2 <- eYsum - eX2sum
 
 	
-	Sigma_1 <- sqrt(eX1sum + eYsum - eX12sum - eY2sum + 2*eX1Ysum)
-	Sigma_2 <-sqrt(eX2sum + eYsum - eX22sum - eY2sum + 2*eX2Ysum)
-	Rho_<- (-eX1X2sum + eX1Ysum + eX2Ysum + eYsum - eY2sum)/(Sigma_1*Sigma_2)
-
-#Internal function for integration
-	FofT<-function(t){
-		F1ofT=((1 / Sigma_1) * dnorm((t - Mu_1)/ Sigma_1)*pnorm(Rho_*(t - Mu_1)/(Sigma_1* sqrt(1 - Rho_*Rho_)) - (t - Mu_2)/(Sigma_2* sqrt(1 - Rho_*Rho_))))
-		F2ofT=((1 / Sigma_2) * dnorm((t - Mu_2)/ Sigma_2)*pnorm(Rho_*(t - Mu_2)/(Sigma_2* sqrt(1 - Rho_*Rho_)) - (t - Mu_1)/(Sigma_1* sqrt(1 - Rho_*Rho_))))
-		return(F1ofT+F2ofT)
-	}
-
-	princtree<-integrate(FofT, -Inf, -.5)
-	prpolytomy = integrate(FofT, -.5, .5)
-	prcortree  = integrate(FofT, .5, Inf)
-
-	print(paste0("Probablility Correct: ",prcortree$value))
-	print(paste0("Probability Incorrect: ",princtree$value))
-	print(paste0("Probability Polytomy: ",prpolytomy$value))
-	return(c(princtree$value,prpolytomy$value,prcortree$value))
+    # Same bivariate normal approximation as the original: D1=Y-X1,
+    # D2=Y-X2, and resolution is determined by min(D1,D2).
+    v1 <- eX1sum + eYsum - eX12sum - eY2sum + 2*eX1Ysum
+    v2 <- eX2sum + eYsum - eX22sum - eY2sum + 2*eX2Ysum
+    covariance <- -eX1X2sum + eX1Ysum + eX2Ysum + eYsum - eY2sum
+    if (any(!is.finite(c(v1,v2,covariance))) || min(v1,v2)<0)
+        stop("Invalid covariance in quartet normal approximation")
+    Sigma_1 <- sqrt(v1)
+    Sigma_2 <- sqrt(v2)
+    if (Sigma_1==0 || Sigma_2==0) {
+        # At least one contrast is deterministic.
+        cdf <- function(t) {
+            if (Sigma_1==0 && Mu_1<=t || Sigma_2==0 && Mu_2<=t) return(1)
+            if (Sigma_1==0 && Sigma_2==0) return(0)
+            if (Sigma_1==0) pnorm(t,Mu_2,Sigma_2) else pnorm(t,Mu_1,Sigma_1)
+        }
+        low <- cdf(-.5); high <- cdf(.5)
+        values <- c(low, high-low, 1-high)
+    } else {
+        Rho_ <- covariance/(Sigma_1*Sigma_2)
+        if (!is.finite(Rho_) || abs(Rho_)>1+1e-12)
+            stop("Invalid correlation in quartet normal approximation")
+        if (abs(Rho_)>=1-1e-12) {
+            # Exact rank-one limiting distribution; roundoff tolerance only.
+            cdf <- function(t) {
+                z1 <- (t-Mu_1)/Sigma_1; z2 <- (t-Mu_2)/Sigma_2
+                if (Rho_>0) pnorm(max(z1,z2)) else min(1,pnorm(z1)+pnorm(z2))
+            }
+            low <- cdf(-.5); high <- cdf(.5)
+            values <- c(low, high-low, 1-high)
+        } else {
+            # Integrate the original density of min(D1,D2), separately
+            # transforming each of its two terms to standard-normal space.
+            # This prevents quadrature missing a narrow or far-away peak.
+            # |z|>12 contributes <4e-33 probability per normal component.
+            one <- function(lower,upper,m1,s1,m2,s2) {
+                lo <- max(-12,(lower-m1)/s1); hi <- min(12,(upper-m1)/s1)
+                if (lo>=hi) return(0)
+                f <- function(z) dnorm(z)*pnorm((m2-m1+(Rho_*s2-s1)*z)/(s2*sqrt(1-Rho_^2)))
+                integrate(f,lo,hi,rel.tol=1e-9,abs.tol=1e-12,subdivisions=1000L)$value
+            }
+            region <- function(lower,upper) one(lower,upper,Mu_1,Sigma_1,Mu_2,Sigma_2)+
+                one(lower,upper,Mu_2,Sigma_2,Mu_1,Sigma_1)
+            values <- c(region(-Inf,-.5),region(-.5,.5),region(.5,Inf))
+        }
+    }
+    if (any(!is.finite(values)) || any(values<0) || abs(sum(values)-1)>1e-8)
+        stop("Quartet probability integration failed")
+    print(paste0("Probablility Correct: ",values[3]))
+    print(paste0("Probability Incorrect: ",values[1]))
+    print(paste0("Probability Polytomy: ",values[2]))
+    return(values)
 }
+
 
 
 get.tree<-function(quart,tree){
